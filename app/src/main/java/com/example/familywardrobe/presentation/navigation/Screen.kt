@@ -2,8 +2,9 @@ package com.example.familywardrobe.presentation.navigation
 
 sealed class Screen(val route: String) {
     object Wardrobe : Screen("wardrobe")
-    object AddEditItem : Screen("add_edit_item?itemId={itemId}") {
-        fun createRoute(itemId: Long? = null) = if (itemId != null) "add_edit_item?itemId=$itemId" else "add_edit_item?itemId=-1"
+    object AddEditItem : Screen("add_edit_item?itemId={itemId}&preselectedCategoryId={preselectedCategoryId}") {
+        fun createRoute(itemId: Long? = null, preselectedCategoryId: Long? = null) =
+            "add_edit_item?itemId=${itemId ?: -1}&preselectedCategoryId=${preselectedCategoryId ?: -1}"
     }
     object Outfits : Screen("outfits")
     object AddEditOutfit : Screen("add_edit_outfit?outfitId={outfitId}") {

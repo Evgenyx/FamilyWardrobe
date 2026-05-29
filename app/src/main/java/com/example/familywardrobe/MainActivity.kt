@@ -7,14 +7,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.familywardrobe.presentation.navigation.AppNavGraph
 import com.example.familywardrobe.presentation.navigation.Screen
+import com.example.familywardrobe.presentation.screens.favorites.FavoritesViewModel
+import com.example.familywardrobe.presentation.screens.wardrobe.AddEditItemScreen
+import com.example.familywardrobe.presentation.screens.outfits.AddEditOutfitScreen
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -26,6 +33,36 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentDestination = navBackStackEntry?.destination
+
+                val favoritesViewModel: FavoritesViewModel = hiltViewModel()
+                val favState by favoritesViewModel.uiState.collectAsState()
+
+                // Диалог редактирования вещи из избранного
+                if (favState.editingItemId > 0) {
+                    Dialog(
+                        onDismissRequest = { favoritesViewModel.closeEditors() },
+                        properties = DialogProperties(usePlatformDefaultWidth = false)
+                    ) {
+                        AddEditItemScreen(
+                            itemId = favState.editingItemId,
+                            preselectedCategoryId = null,
+                            onDismiss = { favoritesViewModel.closeEditors() }
+                        )
+                    }
+                }
+
+                // Диалог редактирования наряда из избранного
+                if (favState.editingOutfitId > 0) {
+                    Dialog(
+                        onDismissRequest = { favoritesViewModel.closeEditors() },
+                        properties = DialogProperties(usePlatformDefaultWidth = false)
+                    ) {
+                        AddEditOutfitScreen(
+                            outfitId = favState.editingOutfitId,
+                            onDismiss = { favoritesViewModel.closeEditors() }
+                        )
+                    }
+                }
 
                 Scaffold(
                     bottomBar = {
@@ -40,15 +77,13 @@ class MainActivity : ComponentActivity() {
                             items.forEach { (screen, icon, label) ->
                                 NavigationBarItem(
                                     icon = { Icon(icon, contentDescription = label) },
-                                    label = { Text(label) },
-                                    selected = currentDestination?.hierarchy?.any {
-                                        it.route == screen.route
-                                    } == true,
+                                    label = {
+                                        Text(text = label, maxLines = 1, softWrap = false, fontSize = 12.sp)
+                                    },
+                                    selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true,
                                     onClick = {
                                         navController.navigate(screen.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
+                                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                             launchSingleTop = true
                                             restoreState = true
                                         }
@@ -58,7 +93,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 ) { innerPadding ->
-                    AppNavGraph(navController = navController)
+                    AppNavGraph(navController = navController, favoritesViewModel = favoritesViewModel)
                 }
             }
         }

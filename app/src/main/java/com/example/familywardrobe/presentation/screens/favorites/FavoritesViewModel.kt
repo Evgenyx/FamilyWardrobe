@@ -18,7 +18,9 @@ data class FavoritesUiState(
     val favoriteOutfits: List<Outfit> = emptyList(),
     val favoritePhotosMap: Map<Long, List<ItemPhoto>> = emptyMap(),
     val selectedTab: Int = 0,
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    val editingItemId: Long = -1L,
+    val editingOutfitId: Long = -1L
 )
 
 @HiltViewModel
@@ -37,7 +39,6 @@ class FavoritesViewModel @Inject constructor(
         viewModelScope.launch {
             clothingRepository.getFavoriteItems().collectLatest { items ->
                 _uiState.update { it.copy(favoriteItems = items, isLoading = false) }
-                // Загружаем фото
                 items.forEach { item ->
                     launch {
                         photoRepository.getPhotosForItem(item.id).collectLatest { photos ->
@@ -57,14 +58,14 @@ class FavoritesViewModel @Inject constructor(
         }
     }
 
-    fun selectTab(tabIndex: Int) {
-        _uiState.update { it.copy(selectedTab = tabIndex) }
-    }
+    fun selectTab(tabIndex: Int) { _uiState.update { it.copy(selectedTab = tabIndex) } }
+
+    fun openItemEditor(itemId: Long) { _uiState.update { it.copy(editingItemId = itemId) } }
+    fun openOutfitEditor(outfitId: Long) { _uiState.update { it.copy(editingOutfitId = outfitId) } }
+    fun closeEditors() { _uiState.update { it.copy(editingItemId = -1L, editingOutfitId = -1L) } }
 
     fun toggleFavoriteItem(itemId: Long, current: Boolean) {
-        viewModelScope.launch {
-            clothingRepository.setFavorite(itemId, !current)
-        }
+        viewModelScope.launch { clothingRepository.setFavorite(itemId, !current) }
     }
 
     fun toggleFavoriteOutfit(outfitId: Long, current: Boolean) {

@@ -11,7 +11,6 @@ import com.example.familywardrobe.domain.model.WearLog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
 import java.util.*
 import javax.inject.Inject
 
@@ -37,7 +36,6 @@ class CalendarViewModel @Inject constructor(
 
     private fun loadData() {
         viewModelScope.launch {
-            // Загружаем все предметы и наряды в мапы для быстрого доступа
             clothingRepository.getAllItems().collect { items ->
                 _uiState.update { it.copy(items = items.associateBy { item -> item.id }) }
             }
@@ -65,15 +63,6 @@ class CalendarViewModel @Inject constructor(
         return _uiState.value.wearLogs.filter { it.date in startOfDay until endOfDay }
     }
 
-    private fun getStartOfDay(timestamp: Long): Long {
-        val cal = Calendar.getInstance().apply { timeInMillis = timestamp }
-        cal.set(Calendar.HOUR_OF_DAY, 0)
-        cal.set(Calendar.MINUTE, 0)
-        cal.set(Calendar.SECOND, 0)
-        cal.set(Calendar.MILLISECOND, 0)
-        return cal.timeInMillis
-    }
-
     fun logWear(itemId: Long? = null, outfitId: Long? = null) {
         viewModelScope.launch {
             val log = WearLog(
@@ -82,36 +71,15 @@ class CalendarViewModel @Inject constructor(
                 itemId = itemId
             )
             wearLogRepository.insert(log)
-            // Если это предмет, обновляем счётчик носок
-            if (itemId != null) {
-                val item = clothingRepository.getItemById(itemId)
-                if (item != null) {
-                    clothingRepository.update(
-                        item.copy(
-                            wearCount = item.wearCount + 1,
-                            lastWornDate = System.currentTimeMillis(),
-                            laundryStatus = com.example.familywardrobe.domain.model.LaundryStatus.DIRTY
-                        )
-                    )
-                }
-            }
-            // Если это наряд, обновляем все предметы в нём
-            if (outfitId != null) {
-                outfitRepository.getOutfitItems(outfitId).collect { outfitItems ->
-                    outfitItems.forEach { oi ->
-                        val item = clothingRepository.getItemById(oi.itemId)
-                        if (item != null) {
-                            clothingRepository.update(
-                                item.copy(
-                                    wearCount = item.wearCount + 1,
-                                    lastWornDate = System.currentTimeMillis(),
-                                    laundryStatus = com.example.familywardrobe.domain.model.LaundryStatus.DIRTY
-                                )
-                            )
-                        }
-                    }
-                }
-            }
         }
+    }
+
+    private fun getStartOfDay(timestamp: Long): Long {
+        val cal = Calendar.getInstance().apply { timeInMillis = timestamp }
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal.timeInMillis
     }
 }

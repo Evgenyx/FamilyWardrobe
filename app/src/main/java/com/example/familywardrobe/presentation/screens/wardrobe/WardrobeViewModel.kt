@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.familywardrobe.data.repository.CategoryRepository
 import com.example.familywardrobe.data.repository.ClothingRepository
 import com.example.familywardrobe.data.repository.PhotoRepository
+import com.example.familywardrobe.data.repository.WearLogRepository
 import com.example.familywardrobe.domain.model.Category
 import com.example.familywardrobe.domain.model.ClothingItem
 import com.example.familywardrobe.domain.model.ItemPhoto
+import com.example.familywardrobe.domain.model.WearLog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -24,7 +26,8 @@ data class WardrobeUiState(
 class WardrobeViewModel @Inject constructor(
     private val clothingRepo: ClothingRepository,
     private val photoRepo: PhotoRepository,
-    private val categoryRepo: CategoryRepository
+    private val categoryRepo: CategoryRepository,
+    private val wearLogRepo: WearLogRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WardrobeUiState(isLoading = true))
@@ -55,13 +58,36 @@ class WardrobeViewModel @Inject constructor(
     }
 
     fun getPhotosForItem(itemId: Long): List<ItemPhoto> = _uiState.value.photosMap[itemId] ?: emptyList()
-    fun toggleFavorite(itemId: Long, current: Boolean) { viewModelScope.launch { clothingRepo.setFavorite(itemId, !current) } }
+
+    fun toggleFavorite(itemId: Long, current: Boolean) {
+        viewModelScope.launch { clothingRepo.setFavorite(itemId, !current) }
+    }
+
     fun deleteItem(item: ClothingItem) {
         viewModelScope.launch {
             photoRepo.deleteAllPhotosForItem(item.id)
             clothingRepo.delete(item)
-            val map = _uiState.value.photosMap.toMutableMap(); map.remove(item.id)
+            val map = _uiState.value.photosMap.toMutableMap()
+            map.remove(item.id)
             _uiState.update { it.copy(photosMap = map) }
+        }
+    }
+
+    fun wearItem(item: ClothingItem) {
+        viewModelScope.launch {
+            clothingRepo.update(
+                item.copy(
+                    wearCount = item.wearCount + 1,
+                    lastWornDate = System.currentTimeMillis()
+                )
+            )
+            wearLogRepo.insert(
+                WearLog(
+                    date = System.currentTimeMillis(),
+                    itemId = item.id,
+                    outfitId = null
+                )
+            )
         }
     }
 }

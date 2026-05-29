@@ -1,5 +1,7 @@
 package com.example.familywardrobe.presentation.screens.calendar
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -36,21 +38,15 @@ fun CalendarScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Журнал носок") },
-                actions = {
-                    IconButton(onClick = { /* запланировать образ (упрощённо — просто логируем) */ }) {
-                        Icon(Icons.Default.Add, contentDescription = "Добавить запись")
-                    }
-                }
-            )
+            TopAppBar(title = { Text("Журнал носок") })
         }
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .padding(8.dp)
+                .padding(8.dp),
+            contentPadding = PaddingValues(bottom = 80.dp)
         ) {
             // Заголовок месяца с навигацией
             item {
@@ -61,7 +57,9 @@ fun CalendarScreen(
                 ) {
                     IconButton(onClick = {
                         currentMonth = (currentMonth.clone() as Calendar).apply { add(Calendar.MONTH, -1) }
-                    }) { Icon(Icons.Default.ChevronLeft, "Предыдущий месяц") }
+                    }) {
+                        Icon(Icons.Default.ChevronLeft, "Предыдущий месяц")
+                    }
 
                     Text(
                         text = sdfMonth.format(currentMonth.time).replaceFirstChar {
@@ -74,7 +72,9 @@ fun CalendarScreen(
 
                     IconButton(onClick = {
                         currentMonth = (currentMonth.clone() as Calendar).apply { add(Calendar.MONTH, 1) }
-                    }) { Icon(Icons.Default.ChevronRight, "Следующий месяц") }
+                    }) {
+                        Icon(Icons.Default.ChevronRight, "Следующий месяц")
+                    }
                 }
             }
 
@@ -91,7 +91,7 @@ fun CalendarScreen(
             item {
                 val cal = currentMonth.clone() as Calendar
                 cal.set(Calendar.DAY_OF_MONTH, 1)
-                val firstDayOfWeek = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7  // Пн=0...Вс=6
+                val firstDayOfWeek = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7
                 val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
                 val rows = ceil((firstDayOfWeek + daysInMonth) / 7.0).toInt()
 
@@ -112,7 +112,10 @@ fun CalendarScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .aspectRatio(1f)
-                                            .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                            .background(
+                                                if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                                                else Color.Transparent
+                                            )
                                             .clickable { viewModel.selectDate(dayTimestamp) },
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -122,7 +125,10 @@ fun CalendarScreen(
                                                 Box(
                                                     modifier = Modifier
                                                         .size(6.dp)
-                                                        .background(MaterialTheme.colorScheme.primary, shape = MaterialTheme.shapes.small)
+                                                        .background(
+                                                            MaterialTheme.colorScheme.primary,
+                                                            shape = MaterialTheme.shapes.small
+                                                        )
                                                 )
                                             }
                                         }
@@ -136,7 +142,7 @@ fun CalendarScreen(
                 }
             }
 
-            // Список записей за выбранную дату
+            // Записи за выбранную дату
             item {
                 Text(
                     "Записи за ${sdfDate.format(Date(uiState.selectedDate))}",
@@ -158,31 +164,29 @@ fun CalendarScreen(
             items(logsForSelectedDate) { log ->
                 val item = log.itemId?.let { uiState.items[it] }
                 val outfit = log.outfitId?.let { uiState.outfits[it] }
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn(tween(300)) + slideInVertically(initialOffsetY = { it / 4 }, animationSpec = tween(300))
                 ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            if (outfit != null) Icons.Default.Dashboard else Icons.Default.Checkroom,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = outfit?.name ?: item?.name ?: "Неизвестно",
-                                style = MaterialTheme.typography.bodyLarge
+                    Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                if (outfit != null) Icons.Default.Dashboard else Icons.Default.Checkroom,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
                             )
-                            Text(
-                                text = if (outfit != null) "Наряд" else "Вещь",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = outfit?.name ?: item?.name ?: "Неизвестно",
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                                Text(
+                                    text = if (outfit != null) "Наряд" else "Вещь",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }

@@ -16,5 +16,5 @@ data class CategoryEntity(
     val sortOrder: Int = 0,
     val level: Int? = null,
     val description: String? = null,
-    val type: String = "WARDROBE" // WARDROBE или OUTFIT
+    val type: String = "WARDROBE"
 )

@@ -6,8 +6,16 @@ import com.example.familywardrobe.domain.model.*
 fun FamilyMemberEntity.toDomain() = FamilyMember(id, name, avatarPath)
 fun FamilyMember.toEntity() = FamilyMemberEntity(id, name, avatarPath)
 
-fun ClothingItemEntity.toDomain() = ClothingItem(id, name, description, categoryId, color, brand, size, material, season, purchaseDate, price, isFavorite, ownerId, LaundryStatus.valueOf(laundryStatus), wearCount, lastWornDate, createdAt, updatedAt)
-fun ClothingItem.toEntity() = ClothingItemEntity(id, name, description, categoryId, color, brand, size, material, season, purchaseDate, price, isFavorite, ownerId, laundryStatus.name, wearCount, lastWornDate, createdAt, updatedAt)
+fun ClothingItemEntity.toDomain() = ClothingItem(
+    id, name, description, categoryId, color, brand, size, material, season,
+    purchaseDate, price, isFavorite, ownerId, LaundryStatus.valueOf(laundryStatus),
+    wearCount, lastWornDate, createdAt, updatedAt
+)
+fun ClothingItem.toEntity() = ClothingItemEntity(
+    id, name, description, categoryId, color, brand, size, material, season,
+    purchaseDate, price, isFavorite, ownerId, laundryStatus.name, wearCount,
+    lastWornDate, createdAt, updatedAt
+)
 
 fun CategoryEntity.toDomain() = Category(id, name, parentId, icon, sortOrder, level, description, type)
 fun Category.toEntity() = CategoryEntity(id, name, parentId, icon, sortOrder, level, description, type)

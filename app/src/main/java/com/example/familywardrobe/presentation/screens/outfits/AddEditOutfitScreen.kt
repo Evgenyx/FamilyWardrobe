@@ -1,226 +1,212 @@
 package com.example.familywardrobe.presentation.screens.outfits
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.familywardrobe.domain.model.ClothingItem
-import com.example.familywardrobe.domain.model.LaundryStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditOutfitScreen(
-    navController: NavController,
+    outfitId: Long? = null,
+    onDismiss: () -> Unit,
     vm: OutfitEditorViewModel = hiltViewModel()
 ) {
     val s by vm.uiState.collectAsState()
     val ctx = LocalContext.current
     var fid by remember { mutableStateOf<Long?>(null) }
     var sf by remember { mutableStateOf(false) }
+    var fullScreenCollage by remember { mutableStateOf(false) }
 
-    // Загружаем наряд, если передан id
-    val outfitId = navController.currentBackStackEntry?.arguments?.getLong("outfitId") ?: -1
     LaunchedEffect(outfitId) {
-        if (outfitId > 0) vm.loadOutfit(outfitId)
+        if (outfitId != null && outfitId > 0) vm.loadOutfit(outfitId)
         else vm.resetForNew()
     }
+
+    val outfitCategories = s.categories.filter { it.type == "OUTFIT" }
+    val parentCategories = outfitCategories.filter { it.parentId == null }
+    val subCategories = outfitCategories.filter { it.parentId != null }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(if (s.isEditing) "Редактировать" else "Новый наряд") },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.Default.ArrowBack, "Назад")
-                    }
-                },
+                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, "Назад") } },
                 actions = {
-                    IconButton(onClick = { vm.generateRandomOutfit() }) {
-                        Icon(Icons.Default.Shuffle, "Случайный")
+                    IconButton(onClick = { vm.toggleFavorite() }) {
+                        Icon(
+                            if (s.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = "Избранное",
+                            tint = if (s.isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                        )
                     }
-                    IconButton(onClick = { vm.saveOutfit(); navController.popBackStack() }) {
-                        Icon(Icons.Default.Check, "Сохранить")
-                    }
+                    IconButton(onClick = { vm.generateRandomOutfit() }) { Icon(Icons.Default.Shuffle, "Случайный") }
+                    IconButton(onClick = { vm.saveOutfit(); onDismiss() }) { Icon(Icons.Default.Check, "Сохранить") }
                 }
             )
         }
     ) { p ->
-        Column(Modifier.padding(p).fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .padding(p)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+        ) {
+            OutlinedTextField(s.name, { vm.onNameChange(it) }, Modifier.fillMaxWidth(), label = { Text("Название") }, singleLine = true)
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(s.notes, { vm.onNotesChange(it) }, Modifier.fillMaxWidth(), label = { Text("Заметки") }, maxLines = 2)
+            Spacer(Modifier.height(12.dp))
 
-            // ═══════ ВЫБОР КАТЕГОРИИ НАРЯДА (НОВЫЙ БЛОК) ═══════
+            Text("Категория", style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.height(4.dp))
             var catExpanded by remember { mutableStateOf(false) }
-            val selectedCat = s.categories.find { it.id == s.selectedCategoryId }
-            ExposedDropdownMenuBox(
-                expanded = catExpanded,
-                onExpandedChange = { catExpanded = it }
-            ) {
+            val selectedParent = parentCategories.find { it.id == s.selectedCategoryId }
+            ExposedDropdownMenuBox(expanded = catExpanded, onExpandedChange = { catExpanded = it }) {
                 OutlinedTextField(
-                    value = selectedCat?.name ?: "Без категории",
-                    onValueChange = {},
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                        .menuAnchor(),
-                    readOnly = true,
-                    label = { Text("Категория наряда") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) }
+                    value = selectedParent?.name ?: "Без категории",
+                    onValueChange = {}, readOnly = true,
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor()
                 )
-                ExposedDropdownMenu(
-                    expanded = catExpanded,
-                    onDismissRequest = { catExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Без категории") },
-                        onClick = { vm.onOutfitCategorySelected(null); catExpanded = false }
-                    )
-                    s.categories.filter { it.parentId == null }.forEach { c ->
+                ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
+                    DropdownMenuItem(text = { Text("Без категории") }, onClick = { vm.onOutfitCategorySelected(null); vm.onOutfitSubCategorySelected(null); catExpanded = false })
+                    parentCategories.forEach { cat ->
                         DropdownMenuItem(
-                            text = { Text(c.name) },
-                            onClick = { vm.onOutfitCategorySelected(c.id); catExpanded = false }
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (s.selectedCategoryId == cat.id && s.selectedSubCategoryId == null) { Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }
+                                    Text(cat.name, fontWeight = FontWeight.Bold)
+                                }
+                            },
+                            onClick = { vm.onOutfitCategorySelected(cat.id); vm.onOutfitSubCategorySelected(null); catExpanded = false }
                         )
                     }
                 }
             }
-            // ═══════ КОНЕЦ НОВОГО БЛОКА ═══════
 
-            // Название
-            OutlinedTextField(
-                s.name, { vm.onNameChange(it) },
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                label = { Text("Название") },
-                singleLine = true
-            )
+            Spacer(Modifier.height(8.dp))
 
-            // Заметки
-            OutlinedTextField(
-                s.notes, { vm.onNotesChange(it) },
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                label = { Text("Заметки") },
-                maxLines = 2
-            )
-
-            // Коллаж
-            s.collagePath?.let {
-                AsyncImage(
-                    ImageRequest.Builder(ctx).data(it).crossfade(true).build(),
-                    "Коллаж",
-                    Modifier.fillMaxWidth().height(200.dp).padding(16.dp),
-                    contentScale = ContentScale.Fit
+            Text("Подкатегория", style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.height(4.dp))
+            var subExpanded by remember { mutableStateOf(false) }
+            val availableSubs = subCategories.filter { it.parentId == s.selectedCategoryId }
+            ExposedDropdownMenuBox(expanded = subExpanded, onExpandedChange = { subExpanded = it }) {
+                OutlinedTextField(
+                    value = subCategories.find { it.id == s.selectedSubCategoryId }?.name ?: "Не выбрано",
+                    onValueChange = {}, readOnly = true,
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = subExpanded) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                    enabled = s.selectedCategoryId != null
                 )
+                ExposedDropdownMenu(expanded = subExpanded, onDismissRequest = { subExpanded = false }) {
+                    DropdownMenuItem(text = { Text("Без подкатегории") }, onClick = { vm.onOutfitSubCategorySelected(null); subExpanded = false })
+                    availableSubs.forEach { sub ->
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) { if (s.selectedSubCategoryId == sub.id) { Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)) }; Text(sub.name) }
+                            },
+                            onClick = { vm.onOutfitSubCategorySelected(sub.id); subExpanded = false }
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Коллаж с возможностью открытия на весь экран
+            AnimatedVisibility(visible = s.collagePath != null, enter = fadeIn(tween(500)) + expandVertically(tween(500)), exit = fadeOut(tween(300)) + shrinkVertically(tween(300))) {
+                s.collagePath?.let { path ->
+                    AsyncImage(
+                        model = ImageRequest.Builder(ctx).data(path).crossfade(true).build(),
+                        contentDescription = "Коллаж",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp)
+                            .clickable { fullScreenCollage = true },
+                        contentScale = ContentScale.Fit
+                    )
+                }
             }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
 
-            // Состав наряда
-            Row(Modifier.padding(horizontal = 16.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Состав (${s.selectedItems.size})", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { sf = true }) { Icon(Icons.Default.FilterList, "Фильтр", tint = if (fid != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) }
+            }
+            if (fid != null) {
+                val cn = s.categories.find { it.id == fid }?.name ?: ""
+                FilterChip(true, { fid = null }, { Text(cn) }, Modifier.padding(vertical = 4.dp), trailingIcon = { Icon(Icons.Default.Close, "Сброс", Modifier.size(16.dp)) })
+            }
+            Spacer(Modifier.height(8.dp))
+
+            s.selectedItems.forEach { item ->
+                ItemRow(item, vm.getPhotosForItem(item.id), true, onRemove = { vm.removeItemFromOutfit(item) })
+                Spacer(Modifier.height(4.dp))
             }
 
-            LazyColumn(Modifier.weight(1f)) {
-                // Выбранные вещи
-                items(s.selectedItems) { item ->
-                    ItemRow(
-                        item = item,
-                        photos = vm.getPhotosForItem(item.id),
-                        sel = true,
-                        onRemove = { vm.removeItemFromOutfit(item) }
-                    )
-                }
+            if (s.selectedItems.isNotEmpty()) { HorizontalDivider(Modifier.padding(vertical = 4.dp)) }
 
-                if (s.selectedItems.isNotEmpty()) {
-                    item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
-                }
+            Text("Доступные вещи", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
 
-                // Заголовок доступных вещей с фильтром
-                item {
-                    Row(
-                        Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Доступные вещи", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        IconButton(onClick = { sf = true }) {
-                            Icon(
-                                Icons.Default.FilterList,
-                                "Фильтр",
-                                tint = if (fid != null) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                    if (fid != null) {
-                        val cn = s.categories.find { it.id == fid }?.name ?: ""
-                        FilterChip(
-                            true, { fid = null }, { Text(cn) },
-                            Modifier.padding(horizontal = 16.dp),
-                            trailingIcon = { Icon(Icons.Default.Close, "Сброс", Modifier.size(16.dp)) }
-                        )
-                    }
-                }
+            val avail = s.allClothingItems.filter { a -> s.selectedItems.none { it.id == a.id } && (fid == null || a.categoryId == fid) }
+            if (avail.isEmpty()) Text("Всё добавлено", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else avail.forEach { item ->
+                ItemRow(item, vm.getPhotosForItem(item.id), false, onAdd = { vm.addItemToOutfit(item) })
+                Spacer(Modifier.height(4.dp))
+            }
 
-                // Доступные вещи
-                val avail = s.allClothingItems
-                    .filter { a -> s.selectedItems.none { it.id == a.id } && (fid == null || a.categoryId == fid) }
+            Spacer(Modifier.height(80.dp))
+        }
+    }
 
-                if (avail.isEmpty()) {
-                    item {
-                        Text(
-                            "Всё добавлено",
-                            Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                items(avail) { item ->
-                    ItemRow(
-                        item = item,
-                        photos = vm.getPhotosForItem(item.id),
-                        sel = false,
-                        onAdd = { vm.addItemToOutfit(item) }
-                    )
-                }
+    // Полноэкранный просмотр коллажа
+    if (fullScreenCollage && s.collagePath != null) {
+        Dialog(
+            onDismissRequest = { fullScreenCollage = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(modifier = Modifier.fillMaxSize().clickable { fullScreenCollage = false }, contentAlignment = Alignment.Center) {
+                AsyncImage(
+                    model = ImageRequest.Builder(ctx).data(s.collagePath).crossfade(true).build(),
+                    contentDescription = "Коллаж наряда",
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    contentScale = ContentScale.Fit
+                )
             }
         }
     }
 
-    // Диалог фильтра
-    if (sf) {
-        AlertDialog(
-            onDismissRequest = { sf = false },
-            title = { Text("Категория") },
-            text = {
-                LazyColumn {
-                    item {
-                        TextButton({ fid = null; sf = false }, Modifier.fillMaxWidth()) {
-                            Text("Все")
-                        }
-                    }
-                    items(s.categories) { c ->
-                        TextButton({ fid = c.id; sf = false }, Modifier.fillMaxWidth()) {
-                            Text(c.name)
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton({ sf = false }) { Text("Закрыть") } }
-        )
-    }
+    if (sf) AlertDialog({ sf = false }, title = { Text("Категория") }, text = {
+        LazyColumn {
+            item { TextButton({ fid = null; sf = false }, Modifier.fillMaxWidth()) { Text("Все") } }
+            items(s.categories) { c -> TextButton({ fid = c.id; sf = false }, Modifier.fillMaxWidth()) { Text(c.name) } }
+        }
+    }, confirmButton = {}, dismissButton = { TextButton({ sf = false }) { Text("Закрыть") } })
 }
 
 @Composable
@@ -232,56 +218,21 @@ fun ItemRow(
     onAdd: (() -> Unit)? = null
 ) {
     val ctx = LocalContext.current
-    Card(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .then(if (!sel && onAdd != null) Modifier.clickable { onAdd() } else Modifier),
-        colors = CardDefaults.cardColors(
-            if (sel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            else MaterialTheme.colorScheme.surface
-        )
-    ) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                if (photos.isNotEmpty())
-                    AsyncImage(
-                        ImageRequest.Builder(ctx).data(photos.first().filePath).crossfade(true).build(),
-                        item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop
-                    )
-                else
-                    Icon(Icons.Default.Checkroom, null, Modifier.size(28.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+    AnimatedVisibility(visible = true, enter = fadeIn(tween(300)) + slideInVertically(initialOffsetY = { it / 4 }, animationSpec = tween(300))) {
+        Card(
+            Modifier.fillMaxWidth().then(if (!sel && onAdd != null) Modifier.clickable { onAdd() } else Modifier),
+            colors = CardDefaults.cardColors(if (sel) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surface)
+        ) {
+            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    if (photos.isNotEmpty()) AsyncImage(ImageRequest.Builder(ctx).data(photos.first().filePath).crossfade(true).build(), item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    else Icon(Icons.Default.Checkroom, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(item.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                if (sel && onRemove != null) IconButton(onRemove, Modifier.size(36.dp)) { Icon(Icons.Default.RemoveCircleOutline, "Убрать", tint = MaterialTheme.colorScheme.error) }
+                if (!sel && onAdd != null) IconButton(onAdd, Modifier.size(36.dp)) { Icon(Icons.Default.AddCircleOutline, "Добавить", tint = MaterialTheme.colorScheme.primary) }
             }
-            Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
-                Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    when (item.laundryStatus) {
-                        LaundryStatus.CLEAN -> {
-                            Icon(Icons.Default.CheckCircle, null, Modifier.size(12.dp), tint = Color(0xFF4CAF50))
-                            Text(" Чистое", style = MaterialTheme.typography.labelSmall, color = Color(0xFF4CAF50))
-                        }
-                        LaundryStatus.DIRTY -> {
-                            Icon(Icons.Default.Cancel, null, Modifier.size(12.dp), tint = Color(0xFFF44336))
-                            Text(" Грязное", style = MaterialTheme.typography.labelSmall, color = Color(0xFFF44336))
-                        }
-                        LaundryStatus.WASHING -> {
-                            Icon(Icons.Default.WaterDrop, null, Modifier.size(12.dp), tint = Color(0xFF2196F3))
-                            Text(" Стирка", style = MaterialTheme.typography.labelSmall, color = Color(0xFF2196F3))
-                        }
-                    }
-                }
-            }
-            if (sel && onRemove != null)
-                IconButton(onRemove, Modifier.size(36.dp)) {
-                    Icon(Icons.Default.RemoveCircleOutline, "Убрать", tint = MaterialTheme.colorScheme.error)
-                }
-            if (!sel && onAdd != null)
-                IconButton(onAdd, Modifier.size(36.dp)) {
-                    Icon(Icons.Default.AddCircleOutline, "Добавить", tint = MaterialTheme.colorScheme.primary)
-                }
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.example.familywardrobe.presentation.screens.favorites
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -34,9 +36,7 @@ fun FavoritesScreen(
     val tabs = listOf("Вещи", "Наряды")
 
     Scaffold(
-        topBar = {
-            TopAppBar(title = { Text("Избранное") })
-        }
+        topBar = { TopAppBar(title = { Text("Избранное") }) }
     ) { padding ->
         Column(modifier = Modifier.padding(padding)) {
             TabRow(selectedTabIndex = uiState.selectedTab) {
@@ -49,103 +49,95 @@ fun FavoritesScreen(
                 }
             }
 
-            when (uiState.selectedTab) {
-                0 -> {
-                    // Избранные вещи
-                    if (uiState.favoriteItems.isEmpty()) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    Icons.Default.FavoriteBorder,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(64.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text("Нет избранных вещей")
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    "Нажмите ♡ в гардеробе, чтобы добавить",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+            AnimatedContent(
+                targetState = uiState.selectedTab,
+                transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(300)) },
+                label = "fav_tab"
+            ) { tab ->
+                when (tab) {
+                    0 -> {
+                        if (uiState.favoriteItems.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Default.FavoriteBorder, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                                    Spacer(Modifier.height(16.dp))
+                                    Text("Нет избранных вещей")
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("Нажмите ♡ в гардеробе, чтобы добавить", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
-                        }
-                    } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(160.dp),
-                            contentPadding = PaddingValues(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(uiState.favoriteItems, key = { it.id }) { item ->
-                                FavoriteItemCard(
-                                    item = item,
-                                    photos = uiState.favoritePhotosMap[item.id] ?: emptyList(),
-                                    onUnfavorite = {
-                                        viewModel.toggleFavoriteItem(item.id, item.isFavorite)
+                        } else {
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(160.dp),
+                                contentPadding = PaddingValues(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(uiState.favoriteItems, key = { it.id }) { item ->
+                                    AnimatedVisibility(
+                                        visible = true,
+                                        enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { it / 4 }, animationSpec = tween(500))
+                                    ) {
+                                        FavoriteItemCard(
+                                            item = item,
+                                            photos = uiState.favoritePhotosMap[item.id] ?: emptyList(),
+                                            onClick = { viewModel.openItemEditor(item.id) },
+                                            onUnfavorite = { viewModel.toggleFavoriteItem(item.id, item.isFavorite) }
+                                        )
                                     }
-                                )
+                                }
                             }
                         }
                     }
-                }
-                1 -> {
-                    // Избранные наряды
-                    if (uiState.favoriteOutfits.isEmpty()) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    Icons.Default.Dashboard,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(64.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text("Нет избранных нарядов")
+                    1 -> {
+                        if (uiState.favoriteOutfits.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Default.Dashboard, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                                    Spacer(Modifier.height(16.dp))
+                                    Text("Нет избранных нарядов")
+                                }
                             }
-                        }
-                    } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(160.dp),
-                            contentPadding = PaddingValues(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(uiState.favoriteOutfits, key = { it.id }) { outfit ->
-                                Card(
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        Icon(
-                                            Icons.Default.Dashboard,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(48.dp),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Text(outfit.name)
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.End
-                                        ) {
-                                            IconButton(onClick = {
-                                                viewModel.toggleFavoriteOutfit(outfit.id, outfit.isFavorite)
-                                            }) {
-                                                Icon(
-                                                    if (outfit.isFavorite) Icons.Default.Favorite
-                                                    else Icons.Default.FavoriteBorder,
-                                                    contentDescription = "Убрать из избранного",
-                                                    tint = if (outfit.isFavorite) Color(0xFFE91E63)
-                                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                                    modifier = Modifier.size(20.dp)
-                                                )
+                        } else {
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(160.dp),
+                                contentPadding = PaddingValues(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(uiState.favoriteOutfits, key = { it.id }) { outfit ->
+                                    AnimatedVisibility(
+                                        visible = true,
+                                        enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { it / 4 }, animationSpec = tween(500))
+                                    ) {
+                                        Card(modifier = Modifier.fillMaxWidth().clickable { viewModel.openOutfitEditor(outfit.id) }) {
+                                            Column {
+                                                Box(modifier = Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
+                                                    if (outfit.photoPath != null) {
+                                                        AsyncImage(
+                                                            model = ImageRequest.Builder(LocalContext.current).data(outfit.photoPath).crossfade(true).build(),
+                                                            contentDescription = outfit.name,
+                                                            modifier = Modifier.fillMaxSize(),
+                                                            contentScale = ContentScale.Crop
+                                                        )
+                                                    } else {
+                                                        Icon(Icons.Default.Dashboard, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                                                    }
+                                                }
+                                                Column(modifier = Modifier.padding(12.dp)) {
+                                                    Text(outfit.name)
+                                                    Spacer(Modifier.height(4.dp))
+                                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                                        IconButton(onClick = { viewModel.toggleFavoriteOutfit(outfit.id, outfit.isFavorite) }) {
+                                                            Icon(
+                                                                if (outfit.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                                                contentDescription = "Убрать из избранного",
+                                                                tint = if (outfit.isFavorite) Color(0xFFE91E63) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                                                modifier = Modifier.size(20.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -163,53 +155,30 @@ fun FavoritesScreen(
 fun FavoriteItemCard(
     item: ClothingItem,
     photos: List<ItemPhoto>,
+    onClick: () -> Unit,
     onUnfavorite: () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column {
-            // Фото
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp),
-                contentAlignment = Alignment.Center
-            ) {
+            Box(modifier = Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
                 if (photos.isNotEmpty()) {
                     AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(photos.first().filePath)
-                            .crossfade(true)
-                            .build(),
+                        model = ImageRequest.Builder(LocalContext.current).data(photos.first().filePath).crossfade(true).build(),
                         contentDescription = item.name,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
                 } else {
-                    Icon(
-                        Icons.Default.Checkroom,
-                        contentDescription = null,
-                        modifier = Modifier.size(48.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                    )
+                    Icon(Icons.Default.Checkroom, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
                 }
             }
-
-            // Название и кнопка избранного
             Column(modifier = Modifier.padding(8.dp)) {
-                Text(
-                    text = item.name,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center
-                ) {
+                Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     IconButton(onClick = onUnfavorite, modifier = Modifier.size(36.dp)) {
                         Icon(
                             Icons.Default.Favorite,

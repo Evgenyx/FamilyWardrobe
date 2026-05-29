@@ -2,6 +2,8 @@ package com.example.familywardrobe.presentation.screens.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.familywardrobe.domain.model.Category
@@ -43,11 +46,22 @@ fun SettingsScreen(
         topBar = { TopAppBar(title = { Text("Настройки") }) }
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxSize().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = 80.dp)
         ) {
             // Члены семьи
-            item { Text("Члены семьи", style = MaterialTheme.typography.titleLarge) }
+            item {
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { it / 4 }, animationSpec = tween(500))
+                ) {
+                    Text("Члены семьи", style = MaterialTheme.typography.titleLarge)
+                }
+            }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(uiState.newMemberName, { viewModel.onNewMemberNameChange(it) }, label = { Text("Имя") }, modifier = Modifier.weight(1f))
@@ -63,7 +77,14 @@ fun SettingsScreen(
             }
 
             // Категории гардероба
-            item { Text("Категории гардероба", style = MaterialTheme.typography.titleLarge) }
+            item {
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { it / 4 }, animationSpec = tween(500))
+                ) {
+                    Text("Категории гардероба", style = MaterialTheme.typography.titleLarge)
+                }
+            }
             item {
                 Button(onClick = {
                     editingCategory = null
@@ -90,7 +111,14 @@ fun SettingsScreen(
             }
 
             // Категории нарядов
-            item { Text("Категории нарядов", style = MaterialTheme.typography.titleLarge) }
+            item {
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { it / 4 }, animationSpec = tween(500))
+                ) {
+                    Text("Категории нарядов", style = MaterialTheme.typography.titleLarge)
+                }
+            }
             item {
                 Button(onClick = {
                     editingCategory = null
@@ -117,11 +145,54 @@ fun SettingsScreen(
             }
 
             // Резервное копирование
-            item { Text("Резервное копирование", style = MaterialTheme.typography.titleLarge) }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { viewModel.exportBackup() }, enabled = !uiState.isExporting) { Text("Сохранить") }
-                    OutlinedButton(onClick = { importLauncher.launch("application/zip") }, enabled = !uiState.isImporting) { Text("Восстановить") }
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn(tween(500)) + slideInVertically(initialOffsetY = { it / 4 }, animationSpec = tween(500))
+                ) {
+                    Text("Резервное копирование", style = MaterialTheme.typography.titleLarge)
+                }
+            }
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Перенос данных между устройствами", style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Сохраните резервную копию на старом телефоне, перенесите ZIP-файл на новый и восстановите.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Button(
+                                onClick = { viewModel.exportBackup() },
+                                enabled = !uiState.isExporting,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                if (uiState.isExporting) {
+                                    CircularProgressIndicator(Modifier.size(16.dp), color = MaterialTheme.colorScheme.onPrimary)
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Icon(Icons.Default.Save, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Сохранить", maxLines = 1, softWrap = false)
+                            }
+                            OutlinedButton(
+                                onClick = { importLauncher.launch("application/zip") },
+                                enabled = !uiState.isImporting,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                if (uiState.isImporting) {
+                                    CircularProgressIndicator(Modifier.size(16.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Icon(Icons.Default.FileOpen, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Восстановить", maxLines = 1, softWrap = false, fontSize = 14.sp)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -134,7 +205,6 @@ fun SettingsScreen(
             title = { Text(if (editingCategory != null) "Редактировать категорию" else "Новая категория") },
             text = {
                 Column {
-                    // Тип категории
                     Text("Тип:", style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.height(4.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -155,7 +225,11 @@ fun SettingsScreen(
 
                     OutlinedTextField(dialogName, { dialogName = it }, label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(dialogLevel, { dialogLevel = it }, label = { Text("Уровень (1-100)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    // Поле уровня показываем только для категорий гардероба
+                    if (dialogType == "WARDROBE") {
+                        OutlinedTextField(dialogLevel, { dialogLevel = it }, label = { Text("Уровень (1-100)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                    }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(dialogDescription, { dialogDescription = it }, label = { Text("Описание") }, maxLines = 2, modifier = Modifier.fillMaxWidth())
                     if (dialogParentId != null) {
@@ -181,7 +255,6 @@ fun SettingsScreen(
         )
     }
 
-    // Диалоги удаления
     memberToDelete?.let { m ->
         AlertDialog({ memberToDelete = null }, title = { Text("Удалить?") }, text = { Text("\"${m.name}\"?") },
             confirmButton = { TextButton({ viewModel.deleteMember(m); memberToDelete = null }) { Text("Удалить") } },
@@ -216,19 +289,25 @@ fun CategoryCard(
                 IconButton(onClick = { onEdit(category) }) { Icon(Icons.Default.Edit, "Ред.") }
                 IconButton(onClick = { onDelete(category) }) { Icon(Icons.Default.Delete, "Удалить") }
             }
-            if (expanded) {
-                HorizontalDivider()
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    subCategories.forEach { sub ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(sub.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            if (sub.level != null) Text("ур.${sub.level}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.width(8.dp))
-                            IconButton(onClick = { onEdit(sub) }, Modifier.size(32.dp)) { Icon(Icons.Default.Edit, "Ред.", Modifier.size(16.dp)) }
-                            IconButton(onClick = { onDelete(sub) }, Modifier.size(32.dp)) { Icon(Icons.Default.Delete, "Удалить", Modifier.size(16.dp)) }
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(tween(300)),
+                exit = shrinkVertically(tween(300))
+            ) {
+                Column {
+                    HorizontalDivider()
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        subCategories.forEach { sub ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(sub.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                if (sub.level != null) Text("ур.${sub.level}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.width(8.dp))
+                                IconButton(onClick = { onEdit(sub) }, Modifier.size(32.dp)) { Icon(Icons.Default.Edit, "Ред.", Modifier.size(16.dp)) }
+                                IconButton(onClick = { onDelete(sub) }, Modifier.size(32.dp)) { Icon(Icons.Default.Delete, "Удалить", Modifier.size(16.dp)) }
+                            }
                         }
+                        TextButton(onClick = onAddSub) { Icon(Icons.Default.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Добавить подкатегорию") }
                     }
-                    TextButton(onClick = onAddSub) { Icon(Icons.Default.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Добавить подкатегорию") }
                 }
             }
         }
